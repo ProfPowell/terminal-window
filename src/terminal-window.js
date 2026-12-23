@@ -269,9 +269,10 @@ class TerminalWindow extends HTMLElement {
       this._focusInput();
     }
 
-    // Show welcome message if provided
+    // Show welcome message if provided (a session terminal never shows it)
     const welcome = this.getAttribute('welcome');
-    if (welcome) {
+    const hasSession = this.config.sessionSrc || this.querySelector(':scope > script[type="text/x-terminal-session"]');
+    if (welcome && !hasSession) {
       this.print(welcome);
     }
 

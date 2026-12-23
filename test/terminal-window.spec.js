@@ -863,6 +863,26 @@ test.describe('Session replay', () => {
     await page.waitForFunction(() => customElements.get('terminal-window'));
   });
 
+  test('a session terminal never prints the welcome text', async ({ page }) => {
+    await mount(page, 'welcome="WELCOME-TEXT"');
+    await page.waitForTimeout(200);
+    const inline = await lines(page, '#dyn');
+    expect(inline.join('\n')).not.toContain('WELCOME-TEXT');
+    await page.evaluate(() => {
+      document.getElementById('dyn')?.remove();
+      document.body.insertAdjacentHTML('beforeend', '<terminal-window id="dyn" welcome="WELCOME-TEXT" session-src="/test/none.txt"></terminal-window>');
+    });
+    await page.waitForTimeout(200);
+    expect((await lines(page, '#dyn')).join('\n')).not.toContain('WELCOME-TEXT');
+    // without a session the welcome text still shows
+    await page.evaluate(() => {
+      document.getElementById('dyn')?.remove();
+      document.body.insertAdjacentHTML('beforeend', '<terminal-window id="dyn" welcome="WELCOME-TEXT"></terminal-window>');
+    });
+    await page.waitForTimeout(200);
+    expect((await lines(page, '#dyn')).join('\n')).toContain('WELCOME-TEXT');
+  });
+
   test.describe('parseSession', () => {
     const parse = (page, text) => page.evaluate(async t => {
       const { parseSession } = await import('/src/internals/session.js');

@@ -1018,7 +1018,7 @@ function y() {
   const e = getComputedStyle(c).colorScheme;
   return e === "dark" ? !0 : e === "light" ? !1 : null;
 }
-function C() {
+function S() {
   const c = y();
   if (c !== p) {
     p = c;
@@ -1026,9 +1026,9 @@ function C() {
       t._onPageModeChange(c);
   }
 }
-function S() {
+function C() {
   if (u) return;
-  u = new MutationObserver(C);
+  u = new MutationObserver(S);
   const c = {
     attributes: !0,
     attributeFilter: ["class", "data-theme", "data-bs-theme", "data-mode", "style"]
@@ -1039,7 +1039,7 @@ function T() {
   u && (u.disconnect(), u = null);
 }
 function E(c) {
-  m.add(c), m.size === 1 && S();
+  m.add(c), m.size === 1 && C();
   const t = y();
   p = t, c._onPageModeChange(t);
 }
@@ -1129,8 +1129,8 @@ class g extends HTMLElement {
   }
   connectedCallback() {
     this._applyAttributes(), this._setupEventListeners(), this._loadSession(), this.config.enableVfs && this._registerVfsCommands(), !this.config.readonly && this.hasAttribute("autofocus") && this._focusInput();
-    const t = this.getAttribute("welcome");
-    t && this.print(t), this._announce(this._t("terminalReady")), E(this);
+    const t = this.getAttribute("welcome"), e = this.config.sessionSrc || this.querySelector(':scope > script[type="text/x-terminal-session"]');
+    t && !e && this.print(t), this._announce(this._t("terminalReady")), E(this);
   }
   disconnectedCallback() {
     M(this), this._fullscreenEscHandler && (document.removeEventListener("keydown", this._fullscreenEscHandler), this._fullscreenEscHandler = null), this._copyMenuCloseHandler && (document.removeEventListener("click", this._copyMenuCloseHandler), this._copyMenuCloseHandler = null), this._copyFeedbackTimeout && (clearTimeout(this._copyFeedbackTimeout), this._copyFeedbackTimeout = null), this._announceTimeout && (clearTimeout(this._announceTimeout), this._announceTimeout = null);
