@@ -453,6 +453,54 @@ export const styles = `
     color: var(--info-color);
   }
 
+  .line-caption {
+    color: var(--text-secondary);
+    font-style: italic;
+  }
+
+  /* ===== Session replay ===== */
+  .session-controls {
+    display: flex;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .session-controls[hidden] {
+    display: none;
+  }
+
+  .session-controls button {
+    padding: 4px 10px;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    border: none;
+    border-radius: var(--terminal-window-inner-radius);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+
+  .session-controls button:hover:not(:disabled) {
+    background: var(--btn-hover);
+  }
+
+  .session-controls button:focus-visible {
+    outline: 2px solid var(--prompt-color);
+    outline-offset: 2px;
+  }
+
+  .session-controls button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* Keep blank lines in a session visible */
+  .terminal[data-session="true"] .output-line:empty::before {
+    content: '\\00a0';
+  }
+
   .line-success {
     color: var(--success-color);
   }

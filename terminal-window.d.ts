@@ -47,6 +47,10 @@ export interface TerminalConfig {
   persistHistory: boolean;
   /** Force typing animations even when user has prefers-reduced-motion */
   forceAnimations: boolean;
+  /** URL of a session file to replay (an inline session script child wins) */
+  sessionSrc: string | null;
+  /** Milliseconds Play waits between session steps (default 1200) */
+  sessionPause: number;
 }
 
 export interface I18nStrings {
@@ -70,6 +74,16 @@ export interface I18nStrings {
   copied: string;
   /** "Command not found" error message */
   commandNotFound: string;
+  /** Session controls group label */
+  sessionControls: string;
+  /** "Play" button text */
+  sessionPlay: string;
+  /** "Step" button text */
+  sessionStep: string;
+  /** "Restart" button text */
+  sessionRestart: string;
+  /** Message shown when `session-src` cannot be loaded */
+  sessionLoadFailed: string;
 }
 
 export interface CommandEvent extends CustomEvent {
@@ -307,6 +321,21 @@ export default class TerminalWindow extends HTMLElement {
    * @param force - Whether to force animations
    */
   setForceAnimations(force: boolean): void;
+
+  /**
+   * Advance the session by one command (captions before it are shown with it).
+   * No-op without a session.
+   */
+  step(): Promise<void>;
+
+  /**
+   * Replay the rest of the session with a pause (`session-pause`, default 1200 ms)
+   * between steps. Starts over if the session already finished.
+   */
+  play(): Promise<void>;
+
+  /** Clear the terminal and rewind the session, cancelling any replay in progress */
+  restart(): void;
 
   /**
    * Check if user prefers reduced motion

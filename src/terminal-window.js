@@ -3,6 +3,7 @@ import { CommandRegistry } from './internals/command-registry.js';
 import { HistoryManager } from './internals/history-manager.js';
 import { VirtualFileSystem } from './internals/file-system.js';
 import { styles } from './styles.js';
+import { parseSession } from './internals/session.js';
 import { registerInstance, unregisterInstance } from './internals/page-mode-detect.js';
 
 /**
@@ -28,6 +29,8 @@ import { registerInstance, unregisterInstance } from './internals/page-mode-dete
  * @attr {boolean} [show-copy=true] - Show the copy button in the header
  * @attr {boolean} [show-theme-toggle=true] - Show the theme toggle button
  * @attr {boolean} [readonly=false] - Disable user input (presentation mode)
+ * @attr {string} [session-src] - URL of a session file to replay with Play/Step/Restart. A `<script type="text/x-terminal-session">` child is used first when present. Session terminals are read-only.
+ * @attr {number} [session-pause=1200] - Milliseconds Play waits between session steps (tuning/testing; leave at the default for real pages)
  * @attr {number} [max-lines=1000] - Maximum number of output lines to keep in buffer
  * @attr {string} [welcome] - Welcome message displayed when terminal loads
  * @attr {boolean} [enable-vfs=false] - Enable virtual file system with built-in commands (ls, cd, pwd, mkdir, touch, rm, cat)
@@ -179,6 +182,9 @@ class TerminalWindow extends HTMLElement {
       // Behavior options
       readonly: false,
       maxLines: 1000,
+      // Session replay
+      sessionSrc: null,
+      sessionPause: 1200, // ms Play waits between steps
       // Features
       enableVfs: false,
       persistHistory: false,
@@ -225,18 +231,33 @@ class TerminalWindow extends HTMLElement {
       // Input
       terminalInputLabel: 'Terminal input. Type a command and press Enter.',
       terminalOutput: 'Terminal output',
+      // Session replay
+      sessionControls: 'Session controls',
+      sessionPlay: 'Play',
+      sessionStep: 'Step',
+      sessionRestart: 'Restart',
+      sessionLoadFailed: 'Could not load session:',
     };
+
+    // Session replay state
+    this._sessionSteps = null;
+    this._sessionIndex = 0;
+    this._sessionRun = 0; // bumped by restart() to cancel in-flight work
+    this._sessionBusy = false;
+    this._sessionLoaded = false;
 
     // Register built-in commands
     this._registerBuiltInCommands();
 
     this.render();
+    this._setupSessionControls();
   }
 
   connectedCallback() {
     // Apply attributes
     this._applyAttributes();
     this._setupEventListeners();
+    this._loadSession();
 
     if (this.config.enableVfs) {
       this._registerVfsCommands();
@@ -292,7 +313,8 @@ class TerminalWindow extends HTMLElement {
       'font-family', 'font-size', 'line-height',
       'typing-effect', 'typing-speed',
       'show-header', 'title', 'show-controls', 'show-copy', 'show-theme-toggle',
-      'readonly', 'max-lines', 'enable-vfs', 'persist-history', 'force-animations'
+      'readonly', 'max-lines', 'enable-vfs', 'persist-history', 'force-animations',
+      'session-src', 'session-pause'
     ];
   }
 
@@ -372,6 +394,19 @@ class TerminalWindow extends HTMLElement {
       case 'force-animations':
         this.config.forceAnimations = newValue === 'true' || newValue === '';
         break;
+      case 'session-src':
+        this.config.sessionSrc = newValue || null;
+        // Reload only after the first load (initial load happens on connect)
+        if (this._sessionLoaded && this.isConnected) {
+          this._sessionLoaded = false;
+          this._loadSession();
+        }
+        break;
+      case 'session-pause': {
+        const pause = parseInt(newValue);
+        this.config.sessionPause = Number.isNaN(pause) || pause < 0 ? 1200 : pause;
+        break;
+      }
     }
 
     this._updateStyles();
@@ -524,6 +559,183 @@ class TerminalWindow extends HTMLElement {
     if (themeBtn) {
       themeBtn.style.display = this.config.showThemeToggle ? '' : 'none';
     }
+  }
+
+  /**
+   * Wire the Play / Step / Restart buttons (rendered hidden until a session loads).
+   * @private
+   */
+  _setupSessionControls() {
+    this.shadowRoot.querySelector('.session-controls').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-session-action]');
+      if (!btn) return;
+      this[btn.dataset.sessionAction]();
+    });
+  }
+
+  /**
+   * Load the session: an inline `<script type="text/x-terminal-session">` child
+   * wins, otherwise `session-src` is fetched. Does nothing without either, so a
+   * terminal without a session behaves as before.
+   * @private
+   */
+  async _loadSession() {
+    if (this._sessionLoaded) return;
+    const script = this.querySelector(':scope > script[type="text/x-terminal-session"]');
+    let text = null;
+    if (script) {
+      // The build escapes `</script` as `<\/script` so the session can sit in a script element
+      text = script.textContent.replace(/<\\\/script/gi, '</script');
+    } else if (this.config.sessionSrc) {
+      const src = this.config.sessionSrc;
+      try {
+        const response = await window.fetch(src);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        text = await response.text();
+      } catch {
+        this.print(`${this._t('sessionLoadFailed')} ${src}`, 'error');
+        return;
+      }
+      if (src !== this.config.sessionSrc) return; // changed while loading
+    }
+    if (text === null) return;
+
+    this._sessionLoaded = true;
+    this._sessionSteps = parseSession(text);
+    this._sessionIndex = 0;
+    this._sessionRun++;
+    this._sessionBusy = false;
+
+    // Session terminals are read-only
+    this.config.readonly = true;
+    this._updateReadonlyState();
+    this._updateStyles();
+    this.shadowRoot.querySelector('.terminal').dataset.session = 'true';
+    this.shadowRoot.querySelector('.session-controls').hidden = false;
+    this._updateSessionButtons();
+  }
+
+  /** @private */
+  _updateSessionButtons() {
+    this.shadowRoot.querySelectorAll('.session-controls button').forEach(btn => {
+      if (btn.dataset.sessionAction !== 'restart') btn.disabled = this._sessionBusy;
+    });
+  }
+
+  /**
+   * Show one session entry: a caption, or a command typed out followed by its
+   * output (which appears at once). Stops early if `run` is cancelled.
+   * @private
+   */
+  async _showSessionEntry(entry, run) {
+    if (entry.type === 'caption') {
+      this._addSessionLine({ type: 'caption', content: entry.text });
+      return;
+    }
+
+    const line = { type: 'command', prompt: this.config.prompt, content: '' };
+    this.outputLines.push(line);
+    this._appendLineToDom(line);
+    const el = this.shadowRoot.querySelector('.output').lastElementChild;
+    const animate = !this._prefersReducedMotion();
+    if (animate) {
+      for (const char of entry.text) {
+        await this._delay(this.config.typingSpeed);
+        if (run !== this._sessionRun) return;
+        line.content += char;
+        el.innerHTML = `<span class="line-prompt">${this._escapeHtml(line.prompt)}</span>${this._escapeHtml(line.content)}`;
+        this._scrollToBottom();
+      }
+    } else {
+      line.content = entry.text;
+      el.innerHTML = `<span class="line-prompt">${this._escapeHtml(line.prompt)}</span>${this._escapeHtml(line.content)}`;
+    }
+    if (run !== this._sessionRun) return;
+    for (const out of entry.output) {
+      this._addSessionLine({ type: 'output', content: out });
+    }
+    this._trimOutputIfNeeded();
+    this._scrollToBottom();
+  }
+
+  /** @private */
+  _addSessionLine(line) {
+    this.outputLines.push(line);
+    this._appendLineToDom(line);
+    this._scrollToBottom();
+  }
+
+  /**
+   * Advance the session by one command: any captions before it are shown with
+   * it, the command is typed, then its output appears at once.
+   *
+   * @method step
+   * @returns {Promise<void>}
+   */
+  async step() {
+    if (!this._sessionSteps || this._sessionBusy) return;
+    if (this._sessionIndex >= this._sessionSteps.length) return;
+    const run = this._sessionRun;
+    this._sessionBusy = true;
+    this._updateSessionButtons();
+    try {
+      while (this._sessionIndex < this._sessionSteps.length) {
+        const entry = this._sessionSteps[this._sessionIndex++];
+        await this._showSessionEntry(entry, run);
+        if (run !== this._sessionRun || entry.type === 'command') break;
+      }
+    } finally {
+      if (run === this._sessionRun) {
+        this._sessionBusy = false;
+        this._updateSessionButtons();
+      }
+    }
+  }
+
+  /**
+   * Replay the rest of the session, pausing `session-pause` ms (default 1200)
+   * between steps. If the session already finished, starts over.
+   *
+   * @method play
+   * @returns {Promise<void>}
+   */
+  async play() {
+    if (!this._sessionSteps || this._sessionBusy) return;
+    if (this._sessionIndex >= this._sessionSteps.length) this.restart();
+    const run = this._sessionRun;
+    this._sessionBusy = true;
+    this._updateSessionButtons();
+    try {
+      while (this._sessionIndex < this._sessionSteps.length) {
+        const entry = this._sessionSteps[this._sessionIndex++];
+        await this._showSessionEntry(entry, run);
+        if (run !== this._sessionRun) return;
+        if (this._sessionIndex < this._sessionSteps.length) {
+          await this._delay(this.config.sessionPause);
+          if (run !== this._sessionRun) return;
+        }
+      }
+    } finally {
+      if (run === this._sessionRun) {
+        this._sessionBusy = false;
+        this._updateSessionButtons();
+      }
+    }
+  }
+
+  /**
+   * Clear the terminal and rewind the session to its start, cancelling any
+   * replay in progress.
+   *
+   * @method restart
+   */
+  restart() {
+    if (!this._sessionSteps) return;
+    this._sessionRun++;
+    this._sessionBusy = false;
+    this._sessionIndex = 0;
+    this.clear();
+    this._updateSessionButtons();
   }
 
   /**
@@ -2162,6 +2374,11 @@ class TerminalWindow extends HTMLElement {
               </div>
             </div>
           </div>
+        </div>
+        <div class="session-controls" role="group" aria-label="${this._t('sessionControls')}" hidden>
+          <button type="button" data-session-action="play">${this._t('sessionPlay')}</button>
+          <button type="button" data-session-action="step">${this._t('sessionStep')}</button>
+          <button type="button" data-session-action="restart">${this._t('sessionRestart')}</button>
         </div>
         <div class="terminal-body" role="log" aria-live="polite" aria-relevant="additions">
           <slot name="before-output"></slot>

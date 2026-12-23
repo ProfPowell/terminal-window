@@ -63,6 +63,27 @@
       cursor-style="underline"
       title="Secondary Terminal"
     ></terminal-window>
+
+    <!-- Session replay terminal (fast pause so tests stay quick) -->
+    <terminal-window
+      id="session-terminal"
+      prompt="$ "
+      title="Session"
+      session-pause="100"
+      typing-speed="1"
+      force-animations
+    ><script type="text/x-terminal-session">
+# Look around
+$ pwd
+/home/student
+$ echo hi
+hi
+
+\$ not a command
+\# not a caption
+$ true
+# All done
+</script></terminal-window>
   </div>
 
   <script type="module" src="../src/terminal-window.js"></script>

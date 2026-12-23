@@ -115,6 +115,8 @@ terminal.clear();
 | `typing-speed` | `number` | `30` | Milliseconds per character |
 | `force-animations` | `boolean` | `false` | Override prefers-reduced-motion |
 | `readonly` | `boolean` | `false` | Disable user input |
+| `session-src` | `string` | | URL of a session file to replay (see [Session replay](#session-replay)) |
+| `session-pause` | `number` | `1200` | Milliseconds Play waits between steps (tuning/testing) |
 | `max-lines` | `number` | `1000` | Maximum output lines |
 | `show-header` | `boolean` | `true` | Show terminal header |
 | `show-controls` | `boolean` | `true` | Show window control buttons |
@@ -171,6 +173,9 @@ terminal.setTypingEffect(true, 50);        // Enable typing effect
 terminal.setForceAnimations(true);         // Override reduced motion
 terminal.skipTypingEffect();               // Skip current typing animation
 terminal.setReadonly(true);                // Enable readonly mode
+terminal.play();                           // Replay a session (see Session replay)
+terminal.step();                           // Run the next session command
+terminal.restart();                        // Clear and rewind the session
 terminal.focus();                          // Focus input
 terminal.scrollToBottom();                 // Scroll to bottom
 ```
@@ -182,6 +187,38 @@ const history = terminal.getHistory();     // Get history array
 terminal.setHistory(['cmd1', 'cmd2']);     // Set history
 terminal.clearHistory();                   // Clear history
 ```
+
+## Session replay
+
+A session file is a scripted terminal run that readers replay with **Play**, **Step** and **Restart** buttons. Put it inline in a `<script type="text/x-terminal-session">` child, or point `session-src` at a file (the inline script wins).
+
+```html
+<terminal-window title="First steps">
+  <script type="text/x-terminal-session">
+# List the files
+$ ls
+index.html  style.css
+# Count them
+$ ls | wc -l
+2
+  </script>
+</terminal-window>
+
+<terminal-window session-src="/sessions/first-steps.txt"></terminal-window>
+```
+
+| Line | Meaning |
+|------|---------|
+| `$ cmd` | A command. Typed out, then its output appears at once |
+| `# text` | A caption shown between commands |
+| `\<text>` | A leading backslash makes the rest of the line literal output, so `\$ x` shows `$ x` as output |
+| anything else | Output of the preceding command. Blank lines are kept |
+
+- **Step** runs the next command (captions before it appear with it). **Play** runs the rest, pausing 1,200 ms between steps. **Restart** clears the terminal and rewinds.
+- A trailing newline at the end of the file is ignored. A command with no output is fine.
+- With `prefers-reduced-motion: reduce` commands appear without typing (unless `force-animations` is set).
+- Session terminals are read-only. Inside an inline script, write `<\/script` for `</script`; it is unescaped for you.
+- Without a session the component behaves exactly as before.
 
 ## Events
 

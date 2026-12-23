@@ -36,22 +36,22 @@ class b {
    */
   parse(t, e) {
     const i = /\x1b\[([0-9;]+)m/g;
-    let o = "", s = 0, r = [], a;
+    let s = "", r = 0, o = [], a;
     for (; (a = i.exec(t)) !== null; ) {
-      if (a.index > s) {
-        const l = e(t.slice(s, a.index));
-        r.length > 0 ? o += `<span class="${r.join(" ")}">${l}</span>` : o += l;
+      if (a.index > r) {
+        const l = e(t.slice(r, a.index));
+        o.length > 0 ? s += `<span class="${o.join(" ")}">${l}</span>` : s += l;
       }
       const h = a[1].split(";");
       for (const l of h)
-        l === "0" ? r = [] : l === "1" ? r.push("ansi-bold") : l === "3" ? r.push("ansi-italic") : l === "4" ? r.push("ansi-underline") : this.ansiColors[l] ? (r = r.filter((n) => !n.startsWith("ansi-") || n.startsWith("ansi-bg-") || n.startsWith("ansi-bold") || n.startsWith("ansi-italic") || n.startsWith("ansi-underline")), r.push(this.ansiColors[l])) : this.ansiBgColors[l] && (r = r.filter((n) => !n.startsWith("ansi-bg-")), r.push(this.ansiBgColors[l]));
-      s = a.index + a[0].length;
+        l === "0" ? o = [] : l === "1" ? o.push("ansi-bold") : l === "3" ? o.push("ansi-italic") : l === "4" ? o.push("ansi-underline") : this.ansiColors[l] ? (o = o.filter((n) => !n.startsWith("ansi-") || n.startsWith("ansi-bg-") || n.startsWith("ansi-bold") || n.startsWith("ansi-italic") || n.startsWith("ansi-underline")), o.push(this.ansiColors[l])) : this.ansiBgColors[l] && (o = o.filter((n) => !n.startsWith("ansi-bg-")), o.push(this.ansiBgColors[l]));
+      r = a.index + a[0].length;
     }
-    if (s < t.length) {
-      const h = e(t.slice(s));
-      r.length > 0 ? o += `<span class="${r.join(" ")}">${h}</span>` : o += h;
+    if (r < t.length) {
+      const h = e(t.slice(r));
+      o.length > 0 ? s += `<span class="${o.join(" ")}">${h}</span>` : s += h;
     }
-    return o || e(t);
+    return s || e(t);
   }
 }
 class w {
@@ -120,15 +120,15 @@ class w {
    */
   parse(t) {
     const e = [];
-    let i = "", o = !1, s = "";
-    for (let r = 0; r < t.length; r++) {
-      const a = t[r];
-      !o && (a === '"' || a === "'") ? (o = !0, s = a) : o && a === s ? (o = !1, s = "") : !o && a === " " ? i && (e.push(i), i = "") : i += a;
+    let i = "", s = !1, r = "";
+    for (let o = 0; o < t.length; o++) {
+      const a = t[o];
+      !s && (a === '"' || a === "'") ? (s = !0, r = a) : s && a === r ? (s = !1, r = "") : !s && a === " " ? i && (e.push(i), i = "") : i += a;
     }
     return i && e.push(i), e;
   }
 }
-class v {
+class _ {
   constructor() {
     this.history = [], this.index = -1, this.storageKey = "terminal-history";
   }
@@ -211,7 +211,7 @@ class v {
     }
   }
 }
-class _ {
+class v {
   constructor() {
     this.root = {
       type: "dir",
@@ -261,28 +261,28 @@ This is a virtual file system.`);
    * @returns {string|null} Error message or null if success
    */
   mkdir(t) {
-    const e = t.substring(0, t.lastIndexOf("/")) || (t.startsWith("/") ? "/" : "."), i = t.split("/").pop(), o = this.resolvePathObject(e);
-    if (!o)
+    const e = t.substring(0, t.lastIndexOf("/")) || (t.startsWith("/") ? "/" : "."), i = t.split("/").pop(), s = this.resolvePathObject(e);
+    if (!s)
       return `mkdir: cannot create directory '${t}': No such file or directory`;
-    if (o.type !== "dir")
+    if (s.type !== "dir")
       return `mkdir: cannot create directory '${t}': Not a directory`;
-    if (o.children.has(i))
+    if (s.children.has(i))
       return `mkdir: cannot create directory '${t}': File exists`;
-    const s = {
+    const r = {
       type: "dir",
       name: i,
       children: /* @__PURE__ */ new Map(),
-      parent: o
+      parent: s
     };
-    return o.children.set(i, s), null;
+    return s.children.set(i, r), null;
   }
   /**
    * Create an empty file or update timestamp
    * @param {string} path 
    */
   touch(t) {
-    const e = t.substring(0, t.lastIndexOf("/")) || (t.startsWith("/") ? "/" : "."), i = t.split("/").pop(), o = this.resolvePathObject(e);
-    return !o || o.type !== "dir" ? `touch: cannot touch '${t}': No such file or directory` : (o.children.has(i) || this.writeFile(t, ""), null);
+    const e = t.substring(0, t.lastIndexOf("/")) || (t.startsWith("/") ? "/" : "."), i = t.split("/").pop(), s = this.resolvePathObject(e);
+    return !s || s.type !== "dir" ? `touch: cannot touch '${t}': No such file or directory` : (s.children.has(i) || this.writeFile(t, ""), null);
   }
   /**
    * Write content to a file
@@ -290,17 +290,17 @@ This is a virtual file system.`);
    * @param {string} content 
    */
   writeFile(t, e) {
-    const i = t.substring(0, t.lastIndexOf("/")) || (t.startsWith("/") ? "/" : "."), o = t.split("/").pop(), s = this.resolvePathObject(i);
-    if (!s || s.type !== "dir") return !1;
-    const r = {
+    const i = t.substring(0, t.lastIndexOf("/")) || (t.startsWith("/") ? "/" : "."), s = t.split("/").pop(), r = this.resolvePathObject(i);
+    if (!r || r.type !== "dir") return !1;
+    const o = {
       type: "file",
-      name: o,
+      name: s,
       content: e,
-      parent: s,
+      parent: r,
       size: e.length,
       lastModified: /* @__PURE__ */ new Date()
     };
-    return s.children.set(o, r), !0;
+    return r.children.set(s, o), !0;
   }
   /**
    * Read file content
@@ -323,8 +323,8 @@ This is a virtual file system.`);
       return `rm: cannot remove '${t}': Is a directory`;
     if (i === this.root)
       return "rm: it is dangerous to operate recursively on /";
-    const o = i.parent;
-    return o && o.children.delete(i.name), null;
+    const s = i.parent;
+    return s && s.children.delete(i.name), null;
   }
   /**
    * Helper: Resolve path string to object
@@ -335,12 +335,12 @@ This is a virtual file system.`);
     if (t === "/") return this.root;
     if (t === "~") return this.resolvePathObject("/home/user");
     let e = t.startsWith("/") ? this.root : this.cwd;
-    const i = t.split("/").filter((o) => o && o !== ".");
-    for (const o of i)
-      if (o === "..")
+    const i = t.split("/").filter((s) => s && s !== ".");
+    for (const s of i)
+      if (s === "..")
         e = e.parent || this.root;
-      else if (e.type === "dir" && e.children.has(o))
-        e = e.children.get(o);
+      else if (e.type === "dir" && e.children.has(s))
+        e = e.children.get(s);
       else
         return null;
     return e;
@@ -421,7 +421,7 @@ const x = `
   /* ===== CSS Custom Properties (User Customizable) ===== */
   .terminal {
     /* Font settings */
-    --font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    --font-family: var(--terminal-window-font-family);
     --font-size: 14px;
     --line-height: 1.4;
 
@@ -573,7 +573,7 @@ const x = `
     height: 100%;
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--terminal-window-border-radius);
     overflow: hidden;
     font-family: var(--font-family);
     font-size: var(--font-size);
@@ -670,7 +670,7 @@ const x = `
     background: var(--btn-bg);
     color: var(--btn-text);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--terminal-window-inner-radius);
     cursor: pointer;
     font-size: 12px;
     font-family: inherit;
@@ -716,7 +716,7 @@ const x = `
     margin-top: 4px;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--terminal-window-inner-radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     z-index: 1000;
     min-width: 160px;
@@ -765,7 +765,7 @@ const x = `
 
   .terminal-body::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 4px;
+    border-radius: var(--terminal-window-inner-radius);
   }
 
   .terminal-body::-webkit-scrollbar-thumb:hover {
@@ -807,6 +807,54 @@ const x = `
 
   .line-info {
     color: var(--info-color);
+  }
+
+  .line-caption {
+    color: var(--text-secondary);
+    font-style: italic;
+  }
+
+  /* ===== Session replay ===== */
+  .session-controls {
+    display: flex;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .session-controls[hidden] {
+    display: none;
+  }
+
+  .session-controls button {
+    padding: 4px 10px;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    border: none;
+    border-radius: var(--terminal-window-inner-radius);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+
+  .session-controls button:hover:not(:disabled) {
+    background: var(--btn-hover);
+  }
+
+  .session-controls button:focus-visible {
+    outline: 2px solid var(--prompt-color);
+    outline-offset: 2px;
+  }
+
+  .session-controls button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* Keep blank lines in a session visible */
+  .terminal[data-session="true"] .output-line:empty::before {
+    content: '\\00a0';
   }
 
   .line-success {
@@ -941,7 +989,18 @@ const x = `
   .terminal.fullscreen .terminal-header {
     border-radius: 0;
   }
-`, m = /* @__PURE__ */ new Set();
+`;
+function k(c) {
+  const t = String(c ?? "").replace(/\r\n?/g, `
+`).replace(/\n$/, "");
+  if (t === "") return [];
+  const e = [];
+  for (const i of t.split(`
+`))
+    i.startsWith("$ ") ? e.push({ type: "command", text: i.slice(2), output: [] }) : i.startsWith("# ") ? e.push({ type: "caption", text: i.slice(2), output: [] }) : e.length && e[e.length - 1].output.push(i.startsWith("\\") ? i.slice(1) : i);
+  return e;
+}
+const m = /* @__PURE__ */ new Set();
 let u = null, p = null;
 function y() {
   const c = document.documentElement, t = document.body;
@@ -959,7 +1018,7 @@ function y() {
   const e = getComputedStyle(c).colorScheme;
   return e === "dark" ? !0 : e === "light" ? !1 : null;
 }
-function k() {
+function C() {
   const c = y();
   if (c !== p) {
     p = c;
@@ -967,31 +1026,31 @@ function k() {
       t._onPageModeChange(c);
   }
 }
-function C() {
+function S() {
   if (u) return;
-  u = new MutationObserver(k);
+  u = new MutationObserver(C);
   const c = {
     attributes: !0,
     attributeFilter: ["class", "data-theme", "data-bs-theme", "data-mode", "style"]
   };
   u.observe(document.documentElement, c), document.body && u.observe(document.body, c);
 }
-function S() {
+function T() {
   u && (u.disconnect(), u = null);
 }
-function T(c) {
-  m.add(c), m.size === 1 && C();
+function E(c) {
+  m.add(c), m.size === 1 && S();
   const t = y();
   p = t, c._onPageModeChange(t);
 }
 function M(c) {
-  m.delete(c), m.size === 0 && (S(), p = null);
+  m.delete(c), m.size === 0 && (T(), p = null);
 }
 class g extends HTMLElement {
   constructor() {
     super(), this.attachShadow({ mode: "open" }), this._pageMode = null;
     const t = new CSSStyleSheet();
-    t.replaceSync(x), this.shadowRoot.adoptedStyleSheets = [t], this.ansiParser = new b(), this.commandRegistry = new w(), this.historyManager = new v(), this.fileSystem = new _(), this.outputLines = [], this.currentInput = "", this.inputMasked = !1, this.isFullscreen = !1, this.isMinimized = !1, this._fullscreenEscHandler = null, this._copyMenuCloseHandler = null, this._copyFeedbackTimeout = null, this._announceTimeout = null, this._copyMenuOpen = !1, this._copyMenuFocusIndex = -1, this._autoScroll = !0, this._scrollThreshold = 50, this._typingInProgress = !1, this._typingCancelled = !1, this._typingQueue = [], this._isExecuting = !1, this.config = {
+    t.replaceSync(x), this.shadowRoot.adoptedStyleSheets = [t], this.ansiParser = new b(), this.commandRegistry = new w(), this.historyManager = new _(), this.fileSystem = new v(), this.outputLines = [], this.currentInput = "", this.inputMasked = !1, this.isFullscreen = !1, this.isMinimized = !1, this._fullscreenEscHandler = null, this._copyMenuCloseHandler = null, this._copyFeedbackTimeout = null, this._announceTimeout = null, this._copyMenuOpen = !1, this._copyMenuFocusIndex = -1, this._autoScroll = !0, this._scrollThreshold = 50, this._typingInProgress = !1, this._typingCancelled = !1, this._typingQueue = [], this._isExecuting = !1, this.config = {
       theme: "dark",
       prompt: "$ ",
       cursorStyle: "block",
@@ -1012,6 +1071,10 @@ class g extends HTMLElement {
       // Behavior options
       readonly: !1,
       maxLines: 1e3,
+      // Session replay
+      sessionSrc: null,
+      sessionPause: 1200,
+      // ms Play waits between steps
       // Features
       enableVfs: !1,
       persistHistory: !1,
@@ -1055,13 +1118,19 @@ class g extends HTMLElement {
       typeHelpForCommands: "Type 'help' for available commands.",
       // Input
       terminalInputLabel: "Terminal input. Type a command and press Enter.",
-      terminalOutput: "Terminal output"
-    }, this._registerBuiltInCommands(), this.render();
+      terminalOutput: "Terminal output",
+      // Session replay
+      sessionControls: "Session controls",
+      sessionPlay: "Play",
+      sessionStep: "Step",
+      sessionRestart: "Restart",
+      sessionLoadFailed: "Could not load session:"
+    }, this._sessionSteps = null, this._sessionIndex = 0, this._sessionRun = 0, this._sessionBusy = !1, this._sessionLoaded = !1, this._registerBuiltInCommands(), this.render(), this._setupSessionControls();
   }
   connectedCallback() {
-    this._applyAttributes(), this._setupEventListeners(), this.config.enableVfs && this._registerVfsCommands(), !this.config.readonly && this.hasAttribute("autofocus") && this._focusInput();
+    this._applyAttributes(), this._setupEventListeners(), this._loadSession(), this.config.enableVfs && this._registerVfsCommands(), !this.config.readonly && this.hasAttribute("autofocus") && this._focusInput();
     const t = this.getAttribute("welcome");
-    t && this.print(t), this._announce(this._t("terminalReady")), T(this);
+    t && this.print(t), this._announce(this._t("terminalReady")), E(this);
   }
   disconnectedCallback() {
     M(this), this._fullscreenEscHandler && (document.removeEventListener("keydown", this._fullscreenEscHandler), this._fullscreenEscHandler = null), this._copyMenuCloseHandler && (document.removeEventListener("click", this._copyMenuCloseHandler), this._copyMenuCloseHandler = null), this._copyFeedbackTimeout && (clearTimeout(this._copyFeedbackTimeout), this._copyFeedbackTimeout = null), this._announceTimeout && (clearTimeout(this._announceTimeout), this._announceTimeout = null);
@@ -1087,7 +1156,9 @@ class g extends HTMLElement {
       "max-lines",
       "enable-vfs",
       "persist-history",
-      "force-animations"
+      "force-animations",
+      "session-src",
+      "session-pause"
     ];
   }
   attributeChangedCallback(t, e, i) {
@@ -1153,6 +1224,14 @@ class g extends HTMLElement {
         case "force-animations":
           this.config.forceAnimations = i === "true" || i === "";
           break;
+        case "session-src":
+          this.config.sessionSrc = i || null, this._sessionLoaded && this.isConnected && (this._sessionLoaded = !1, this._loadSession());
+          break;
+        case "session-pause": {
+          const s = parseInt(i);
+          this.config.sessionPause = Number.isNaN(s) || s < 0 ? 1200 : s;
+          break;
+        }
       }
       this._updateStyles();
     }
@@ -1177,7 +1256,18 @@ class g extends HTMLElement {
     const t = this.shadowRoot.querySelector(".terminal");
     t && (t.dataset.theme = this._resolveMode(), t.dataset.cursorStyle = this.config.cursorStyle, t.dataset.cursorBlink = this.config.cursorBlink, t.dataset.readonly = this.config.readonly, t.dataset.forceAnimations = this.config.forceAnimations, t.style.setProperty("--font-family", this.config.fontFamily), t.style.setProperty("--font-size", this.config.fontSize), t.style.setProperty("--line-height", this.config.lineHeight));
     const e = this.shadowRoot.querySelector(".input-prompt");
-    e && (e.textContent = this.config.prompt);
+    e && (e.textContent = this.config.prompt), this._updateThemeButtonTooltip();
+  }
+  /**
+   * Refresh the theme-toggle button tooltip after a mode change so it
+   * reflects the new resolved state (e.g. "switch to light" → "switch to
+   * dark"). The tooltip text is otherwise baked in at render time.
+   */
+  _updateThemeButtonTooltip() {
+    const t = this.shadowRoot?.querySelector(".theme-btn");
+    if (!t) return;
+    const i = this._resolveMode() === "dark" ? this._t("switchToLight") : this._t("switchToDark");
+    t.setAttribute("title", `${this._t("toggleTheme")} (${i})`);
   }
   /**
    * Resolve the active color mode using priority:
@@ -1240,6 +1330,129 @@ class g extends HTMLElement {
     t && (t.style.display = this.config.showThemeToggle ? "" : "none");
   }
   /**
+   * Wire the Play / Step / Restart buttons (rendered hidden until a session loads).
+   * @private
+   */
+  _setupSessionControls() {
+    this.shadowRoot.querySelector(".session-controls").addEventListener("click", (t) => {
+      const e = t.target.closest("button[data-session-action]");
+      e && this[e.dataset.sessionAction]();
+    });
+  }
+  /**
+   * Load the session: an inline `<script type="text/x-terminal-session">` child
+   * wins, otherwise `session-src` is fetched. Does nothing without either, so a
+   * terminal without a session behaves as before.
+   * @private
+   */
+  async _loadSession() {
+    if (this._sessionLoaded) return;
+    const t = this.querySelector(':scope > script[type="text/x-terminal-session"]');
+    let e = null;
+    if (t)
+      e = t.textContent.replace(/<\\\/script/gi, "<\/script");
+    else if (this.config.sessionSrc) {
+      const i = this.config.sessionSrc;
+      try {
+        const s = await window.fetch(i);
+        if (!s.ok) throw new Error(`HTTP ${s.status}`);
+        e = await s.text();
+      } catch {
+        this.print(`${this._t("sessionLoadFailed")} ${i}`, "error");
+        return;
+      }
+      if (i !== this.config.sessionSrc) return;
+    }
+    e !== null && (this._sessionLoaded = !0, this._sessionSteps = k(e), this._sessionIndex = 0, this._sessionRun++, this._sessionBusy = !1, this.config.readonly = !0, this._updateReadonlyState(), this._updateStyles(), this.shadowRoot.querySelector(".terminal").dataset.session = "true", this.shadowRoot.querySelector(".session-controls").hidden = !1, this._updateSessionButtons());
+  }
+  /** @private */
+  _updateSessionButtons() {
+    this.shadowRoot.querySelectorAll(".session-controls button").forEach((t) => {
+      t.dataset.sessionAction !== "restart" && (t.disabled = this._sessionBusy);
+    });
+  }
+  /**
+   * Show one session entry: a caption, or a command typed out followed by its
+   * output (which appears at once). Stops early if `run` is cancelled.
+   * @private
+   */
+  async _showSessionEntry(t, e) {
+    if (t.type === "caption") {
+      this._addSessionLine({ type: "caption", content: t.text });
+      return;
+    }
+    const i = { type: "command", prompt: this.config.prompt, content: "" };
+    this.outputLines.push(i), this._appendLineToDom(i);
+    const s = this.shadowRoot.querySelector(".output").lastElementChild;
+    if (!this._prefersReducedMotion())
+      for (const o of t.text) {
+        if (await this._delay(this.config.typingSpeed), e !== this._sessionRun) return;
+        i.content += o, s.innerHTML = `<span class="line-prompt">${this._escapeHtml(i.prompt)}</span>${this._escapeHtml(i.content)}`, this._scrollToBottom();
+      }
+    else
+      i.content = t.text, s.innerHTML = `<span class="line-prompt">${this._escapeHtml(i.prompt)}</span>${this._escapeHtml(i.content)}`;
+    if (e === this._sessionRun) {
+      for (const o of t.output)
+        this._addSessionLine({ type: "output", content: o });
+      this._trimOutputIfNeeded(), this._scrollToBottom();
+    }
+  }
+  /** @private */
+  _addSessionLine(t) {
+    this.outputLines.push(t), this._appendLineToDom(t), this._scrollToBottom();
+  }
+  /**
+   * Advance the session by one command: any captions before it are shown with
+   * it, the command is typed, then its output appears at once.
+   *
+   * @method step
+   * @returns {Promise<void>}
+   */
+  async step() {
+    if (!this._sessionSteps || this._sessionBusy || this._sessionIndex >= this._sessionSteps.length) return;
+    const t = this._sessionRun;
+    this._sessionBusy = !0, this._updateSessionButtons();
+    try {
+      for (; this._sessionIndex < this._sessionSteps.length; ) {
+        const e = this._sessionSteps[this._sessionIndex++];
+        if (await this._showSessionEntry(e, t), t !== this._sessionRun || e.type === "command") break;
+      }
+    } finally {
+      t === this._sessionRun && (this._sessionBusy = !1, this._updateSessionButtons());
+    }
+  }
+  /**
+   * Replay the rest of the session, pausing `session-pause` ms (default 1200)
+   * between steps. If the session already finished, starts over.
+   *
+   * @method play
+   * @returns {Promise<void>}
+   */
+  async play() {
+    if (!this._sessionSteps || this._sessionBusy) return;
+    this._sessionIndex >= this._sessionSteps.length && this.restart();
+    const t = this._sessionRun;
+    this._sessionBusy = !0, this._updateSessionButtons();
+    try {
+      for (; this._sessionIndex < this._sessionSteps.length; ) {
+        const e = this._sessionSteps[this._sessionIndex++];
+        if (await this._showSessionEntry(e, t), t !== this._sessionRun || this._sessionIndex < this._sessionSteps.length && (await this._delay(this.config.sessionPause), t !== this._sessionRun))
+          return;
+      }
+    } finally {
+      t === this._sessionRun && (this._sessionBusy = !1, this._updateSessionButtons());
+    }
+  }
+  /**
+   * Clear the terminal and rewind the session to its start, cancelling any
+   * replay in progress.
+   *
+   * @method restart
+   */
+  restart() {
+    this._sessionSteps && (this._sessionRun++, this._sessionBusy = !1, this._sessionIndex = 0, this.clear(), this._updateSessionButtons());
+  }
+  /**
    * Update readonly state
    */
   _updateReadonlyState() {
@@ -1252,13 +1465,13 @@ class g extends HTMLElement {
   _registerVfsCommands() {
     this.registerCommand("ls", (t) => {
       const e = this.fileSystem.ls(t[0]);
-      return typeof e == "string" ? e : e.map((o) => o.type === "dir" ? `\x1B[1;34m${o.name}/\x1B[0m` : o.name).join("  ");
+      return typeof e == "string" ? e : e.map((s) => s.type === "dir" ? `\x1B[1;34m${s.name}/\x1B[0m` : s.name).join("  ");
     }), this.registerCommand("cd", (t) => {
       const e = this.fileSystem.cd(t[0]);
       return e || (this.setPrompt(`user@host:${this.fileSystem.getcwd()}$ `), null);
     }), this.registerCommand("pwd", () => this.fileSystem.getcwd()), this.registerCommand("mkdir", (t) => t[0] ? this.fileSystem.mkdir(t[0]) : "mkdir: missing operand"), this.registerCommand("touch", (t) => t[0] ? this.fileSystem.touch(t[0]) : "touch: missing operand"), this.registerCommand("rm", (t) => {
       if (!t[0]) return "rm: missing operand";
-      const e = t.includes("-r") || t.includes("-rf"), i = t.find((o) => !o.startsWith("-"));
+      const e = t.includes("-r") || t.includes("-rf"), i = t.find((s) => !s.startsWith("-"));
       return i ? this.fileSystem.rm(i, e) : "rm: missing operand";
     }), this.registerCommand("cat", (t) => t[0] ? this.fileSystem.readFile(t[0]) : "cat: missing operand");
   }
@@ -1348,32 +1561,32 @@ ${t.map((e) => `  ${e}`).join(`
       this._isExecuting = !0, this._setInputLineVisible(!1);
       try {
         e && this.historyManager.add(i), this._printCommandLine(i);
-        const o = this.commandRegistry.resolveAlias(i), s = this.commandRegistry.parse(o), r = s[0].toLowerCase(), a = s.slice(1), h = this.commandRegistry.get(r);
+        const s = this.commandRegistry.resolveAlias(i), r = this.commandRegistry.parse(s), o = r[0].toLowerCase(), a = r.slice(1), h = this.commandRegistry.get(o);
         if (h)
           try {
             const l = await h(a, this);
             l != null && await this.print(String(l)), this.dispatchEvent(new CustomEvent("command-result", {
-              detail: { command: r, args: a, input: i, result: l },
+              detail: { command: o, args: a, input: i, result: l },
               bubbles: !0,
               composed: !0
             }));
           } catch (l) {
             await this.print(`Error: ${l.message}`, "error"), this.dispatchEvent(new CustomEvent("command-error", {
-              detail: { command: r, args: a, input: i, error: l },
+              detail: { command: o, args: a, input: i, error: l },
               bubbles: !0,
               composed: !0
             }));
           }
         else {
-          const l = `${this._t("commandNotFound")} ${r}. ${this._t("typeHelpForCommands")}`;
+          const l = `${this._t("commandNotFound")} ${o}. ${this._t("typeHelpForCommands")}`;
           await this.print(l, "error"), this.dispatchEvent(new CustomEvent("command-error", {
-            detail: { command: r, args: a, input: i, error: new Error(l) },
+            detail: { command: o, args: a, input: i, error: new Error(l) },
             bubbles: !0,
             composed: !0
           }));
         }
         this.dispatchEvent(new CustomEvent("command", {
-          detail: { command: r, args: a, input: i },
+          detail: { command: o, args: a, input: i },
           bubbles: !0,
           composed: !0
         }));
@@ -1412,8 +1625,8 @@ ${t.map((e) => `  ${e}`).join(`
    */
   async executeSequence(t, e = 1e3) {
     for (const i of t) {
-      const o = typeof i == "string" ? i : i.command, s = typeof i == "string" ? e : i.delay ?? e;
-      await this.executeCommand(o, !1), await this._delay(s);
+      const s = typeof i == "string" ? i : i.command, r = typeof i == "string" ? e : i.delay ?? e;
+      await this.executeCommand(s, !1), await this._delay(r);
     }
   }
   /**
@@ -1446,19 +1659,19 @@ ${t.map((e) => `  ${e}`).join(`
   async print(t, e = "output") {
     const i = t.split(`
 `);
-    for (const s of i) {
-      const r = {
+    for (const r of i) {
+      const o = {
         type: e,
-        content: s
+        content: r
       };
-      this.outputLines.push(r), this.dispatchEvent(new CustomEvent("output", {
-        detail: { type: e, content: s },
+      this.outputLines.push(o), this.dispatchEvent(new CustomEvent("output", {
+        detail: { type: e, content: r },
         bubbles: !0,
         composed: !0
-      })), (!this.config.typingEffect || e === "command" || this._prefersReducedMotion()) && this._appendLineToDom(r);
+      })), (!this.config.typingEffect || e === "command" || this._prefersReducedMotion()) && this._appendLineToDom(o);
     }
-    this.config.typingEffect && e !== "command" && !this._prefersReducedMotion() && (this._typingInProgress ? await new Promise((s) => {
-      this._typingQueue.push({ lines: i, type: e, resolve: s });
+    this.config.typingEffect && e !== "command" && !this._prefersReducedMotion() && (this._typingInProgress ? await new Promise((r) => {
+      this._typingQueue.push({ lines: i, type: e, resolve: r });
     }) : (await this._renderWithTypingEffect(i, e), await this._processTypingQueue())), this._trimOutputIfNeeded(), this._scrollToBottom(), e === "error" && this._announce(`Error: ${t}`);
   }
   /**
@@ -1487,19 +1700,19 @@ ${t.map((e) => `  ${e}`).join(`
    */
   updateLastLine(t) {
     let e = -1;
-    for (let s = this.outputLines.length - 1; s >= 0; s--)
-      if (this.outputLines[s].type !== "command") {
-        e = s;
+    for (let r = this.outputLines.length - 1; r >= 0; r--)
+      if (this.outputLines[r].type !== "command") {
+        e = r;
         break;
       }
     if (e === -1)
       return !1;
     const i = this.outputLines[e];
     i.content = t;
-    const o = this.shadowRoot.querySelector(".output");
-    if (o) {
-      const s = o.querySelectorAll(".output-line"), r = e;
-      s[r] && (s[r].innerHTML = this._parseAnsi(t));
+    const s = this.shadowRoot.querySelector(".output");
+    if (s) {
+      const r = s.querySelectorAll(".output-line"), o = e;
+      r[o] && (r[o].innerHTML = this._parseAnsi(t));
     }
     return this._scrollToBottom(), !0;
   }
@@ -1532,13 +1745,13 @@ ${t.map((e) => `  ${e}`).join(`
    */
   async _renderWithTypingEffect(t, e) {
     this._typingInProgress = !0, this._typingCancelled = !1;
-    const i = this.shadowRoot.querySelector(".output"), o = this.shadowRoot.querySelector(".input-line .cursor");
-    o && (o.style.visibility = "hidden");
-    const s = document.createElement("span");
-    s.className = "typing-cursor";
-    for (const r of t) {
+    const i = this.shadowRoot.querySelector(".output"), s = this.shadowRoot.querySelector(".input-line .cursor");
+    s && (s.style.visibility = "hidden");
+    const r = document.createElement("span");
+    r.className = "typing-cursor";
+    for (const o of t) {
       if (this._typingCancelled) {
-        const l = t.indexOf(r);
+        const l = t.indexOf(o);
         for (let n = l; n < t.length; n++)
           this._appendLineToDom({ type: e, content: t[n] });
         break;
@@ -1546,16 +1759,16 @@ ${t.map((e) => `  ${e}`).join(`
       const a = document.createElement("div");
       a.className = `output-line line-${e}`, a.setAttribute("role", "listitem"), i.appendChild(a);
       let h = "";
-      for (let l = 0; l < r.length; l++) {
+      for (let l = 0; l < o.length; l++) {
         if (this._typingCancelled) {
-          a.innerHTML = this._parseAnsi(r);
+          a.innerHTML = this._parseAnsi(o);
           break;
         }
-        h += r[l], a.innerHTML = this._parseAnsi(h), a.appendChild(s), this._scrollToBottom(), await this._delay(this.config.typingSpeed);
+        h += o[l], a.innerHTML = this._parseAnsi(h), a.appendChild(r), this._scrollToBottom(), await this._delay(this.config.typingSpeed);
       }
-      s.parentNode === a && a.removeChild(s);
+      r.parentNode === a && a.removeChild(r);
     }
-    o && (o.style.visibility = "visible"), this._typingInProgress = !1, this._typingCancelled = !1;
+    s && (s.style.visibility = "visible"), this._typingInProgress = !1, this._typingCancelled = !1;
   }
   /**
    * Skip the current typing animation and show all remaining output immediately.
@@ -1702,14 +1915,14 @@ ${t.map((e) => `  ${e}`).join(`
             break;
         }
     });
-    const o = this.shadowRoot.querySelector(".copy-btn"), s = this.shadowRoot.querySelector(".copy-menu");
-    o && s && (o.addEventListener("click", (n) => {
+    const s = this.shadowRoot.querySelector(".copy-btn"), r = this.shadowRoot.querySelector(".copy-menu");
+    s && r && (s.addEventListener("click", (n) => {
       n.detail === 1 && this.copyContent("all");
-    }), o.addEventListener("contextmenu", (n) => {
+    }), s.addEventListener("contextmenu", (n) => {
       n.preventDefault(), this._toggleCopyMenu();
-    }), o.addEventListener("keydown", (n) => {
+    }), s.addEventListener("keydown", (n) => {
       n.key === "Enter" || n.key === " " || n.key === "ArrowDown" && (n.preventDefault(), this._openCopyMenu());
-    }), s.querySelectorAll(".copy-menu-item").forEach((n) => {
+    }), r.querySelectorAll(".copy-menu-item").forEach((n) => {
       n.addEventListener("click", (d) => {
         d.stopPropagation();
         const f = n.dataset.copyMode;
@@ -1723,8 +1936,8 @@ ${t.map((e) => `  ${e}`).join(`
           this._handleCopyMenuKeydown(d);
       });
     }));
-    const r = this.shadowRoot.querySelector(".theme-btn");
-    r && r.addEventListener("click", () => this.toggleTheme());
+    const o = this.shadowRoot.querySelector(".theme-btn");
+    o && o.addEventListener("click", () => this.toggleTheme());
     const a = this.shadowRoot.querySelector(".control.close"), h = this.shadowRoot.querySelector(".control.minimize"), l = this.shadowRoot.querySelector(".control.maximize");
     a && a.addEventListener("click", (n) => {
       n.stopPropagation(), this.close();
@@ -1751,11 +1964,11 @@ ${t.map((e) => `  ${e}`).join(`
   _autocomplete() {
     const t = this.currentInput.split(" "), e = t[0].toLowerCase();
     if (t.length === 1 && e) {
-      const i = this.commandRegistry.getNames().filter((o) => o.startsWith(e));
+      const i = this.commandRegistry.getNames().filter((s) => s.startsWith(e));
       if (i.length === 1) {
         this.currentInput = i[0];
-        const o = this.shadowRoot.querySelector(".hidden-input");
-        o.value = this.currentInput, this._updateInputDisplay();
+        const s = this.shadowRoot.querySelector(".hidden-input");
+        s.value = this.currentInput, this._updateInputDisplay();
       } else i.length > 1 && this.print(i.join("  "), "info");
     }
   }
@@ -1801,11 +2014,11 @@ ${t.map((e) => `  ${e}`).join(`
     let e;
     switch (t) {
       case "commands":
-        e = this.outputLines.filter((o) => o.type === "command").map((o) => o.content).join(`
+        e = this.outputLines.filter((s) => s.type === "command").map((s) => s.content).join(`
 `);
         break;
       case "output":
-        e = this.outputLines.filter((o) => o.type !== "command").map((o) => o.content).join(`
+        e = this.outputLines.filter((s) => s.type !== "command").map((s) => s.content).join(`
 `);
         break;
       case "selection":
@@ -1816,7 +2029,7 @@ ${t.map((e) => `  ${e}`).join(`
         }
         break;
       default:
-        e = this.outputLines.map((o) => o.type === "command" ? `${o.prompt}${o.content}` : o.content).join(`
+        e = this.outputLines.map((s) => s.type === "command" ? `${s.prompt}${s.content}` : s.content).join(`
 `);
     }
     if (!e) {
@@ -1829,12 +2042,12 @@ ${t.map((e) => `  ${e}`).join(`
    * Internal method to copy text to clipboard
    */
   async _copyToClipboard(t, e = "all") {
-    const o = `${e === "all" ? this._t("content") : e.charAt(0).toUpperCase() + e.slice(1)} ${this._t("copiedToClipboard")}`;
+    const s = `${e === "all" ? this._t("content") : e.charAt(0).toUpperCase() + e.slice(1)} ${this._t("copiedToClipboard")}`;
     try {
-      await navigator.clipboard.writeText(t), this._showCopyFeedback(this._t("copied")), this._announce(o);
+      await navigator.clipboard.writeText(t), this._showCopyFeedback(this._t("copied")), this._announce(s);
     } catch {
-      const r = document.createElement("textarea");
-      r.value = t, r.style.position = "fixed", r.style.opacity = "0", document.body.appendChild(r), r.select(), document.execCommand("copy"), document.body.removeChild(r), this._showCopyFeedback(this._t("copied")), this._announce(o);
+      const o = document.createElement("textarea");
+      o.value = t, o.style.position = "fixed", o.style.opacity = "0", document.body.appendChild(o), o.select(), document.execCommand("copy"), document.body.removeChild(o), this._showCopyFeedback(this._t("copied")), this._announce(s);
     }
     this.dispatchEvent(new CustomEvent("copy", {
       detail: { text: t, mode: e },
@@ -1856,8 +2069,8 @@ ${t.map((e) => `  ${e}`).join(`
     if (!t) return;
     t.style.display = "block", this._copyMenuOpen = !0, this._copyMenuFocusIndex = 0, e && e.setAttribute("aria-expanded", "true");
     const i = t.querySelectorAll(".copy-menu-item");
-    i.length > 0 && i[0].focus(), this._copyMenuCloseHandler = (o) => {
-      !o.composedPath().includes(t) && !o.composedPath().includes(e) && this._closeCopyMenu();
+    i.length > 0 && i[0].focus(), this._copyMenuCloseHandler = (s) => {
+      !s.composedPath().includes(t) && !s.composedPath().includes(e) && this._closeCopyMenu();
     }, setTimeout(() => document.addEventListener("click", this._copyMenuCloseHandler), 0);
   }
   /**
@@ -1920,7 +2133,7 @@ ${t.map((e) => `  ${e}`).join(`
    */
   toggleMode() {
     const t = this._resolveMode() === "dark" ? "light" : "dark";
-    this.setAttribute("mode", t), this._announce(`${this._t("themeChangedTo")} ${t}`);
+    this.setAttribute("mode", t), this._announce(`${this._t("themeChangedTo")} ${t}`), this._updateThemeButtonTooltip();
   }
   /**
    * @deprecated Use {@link toggleMode} instead. Retained as an alias for
@@ -2265,7 +2478,7 @@ ${t.map((e) => `  ${e}`).join(`
           <div class="terminal-actions">
             <slot name="actions"></slot>
             <button class="theme-btn"
-                    title="${this._t("toggleTheme")} (${this.config.theme === "dark" ? this._t("switchToLight") : this._t("switchToDark")})"
+                    title="${this._t("toggleTheme")} (${this._resolveMode() === "dark" ? this._t("switchToLight") : this._t("switchToDark")})"
                     aria-label="${this._t("toggleTheme")}"
                     style="${this.config.showThemeToggle ? "" : "display: none"}">
               <span class="theme-icon"></span>
@@ -2283,6 +2496,11 @@ ${t.map((e) => `  ${e}`).join(`
               </div>
             </div>
           </div>
+        </div>
+        <div class="session-controls" role="group" aria-label="${this._t("sessionControls")}" hidden>
+          <button type="button" data-session-action="play">${this._t("sessionPlay")}</button>
+          <button type="button" data-session-action="step">${this._t("sessionStep")}</button>
+          <button type="button" data-session-action="restart">${this._t("sessionRestart")}</button>
         </div>
         <div class="terminal-body" role="log" aria-live="polite" aria-relevant="additions">
           <slot name="before-output"></slot>

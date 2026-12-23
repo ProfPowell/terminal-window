@@ -841,3 +841,177 @@ test.describe('vb token integration: prefers-color-scheme fallback', () => {
     expect(innerTheme).toBe('light');
   });
 });
+
+test.describe('Session replay', () => {
+  const SESSION = '# Look around\n$ pwd\n/home/student\n$ echo hi\nhi\n\n\\$ not a command\n\\# not a caption\n$ true\n# All done\n';
+
+  // Text of every rendered output line
+  const lines = (page, sel = '#session-terminal') =>
+    page.locator(sel).evaluate(el =>
+      [...el.shadowRoot.querySelectorAll('.output-line')].map(l => l.textContent));
+
+  // Mount a fresh session terminal (no force-animations unless asked)
+  const mount = (page, attrs = '', session = SESSION) =>
+    page.evaluate(({ attrs, session }) => {
+      document.getElementById('dyn')?.remove();
+      document.body.insertAdjacentHTML('beforeend',
+        `<terminal-window id="dyn" prompt="$ " ${attrs}><script type="text/x-terminal-session">${session}</scr` + `ipt></terminal-window>`);
+    }, { attrs, session });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/test/test-page.html');
+    await page.waitForFunction(() => customElements.get('terminal-window'));
+  });
+
+  test.describe('parseSession', () => {
+    const parse = (page, text) => page.evaluate(async t => {
+      const { parseSession } = await import('/src/internals/session.js');
+      return parseSession(t);
+    }, text);
+
+    test('parses commands with output and captions', async ({ page }) => {
+      expect(await parse(page, '# Hello\n$ ls\na\nb\n$ pwd\n/x')).toEqual([
+        { type: 'caption', text: 'Hello', output: [] },
+        { type: 'command', text: 'ls', output: ['a', 'b'] },
+        { type: 'command', text: 'pwd', output: ['/x'] },
+      ]);
+    });
+
+    test('a leading backslash makes $ and # literal output', async ({ page }) => {
+      expect(await parse(page, '$ cat f\n\\$ money\n\\# not caption\n\\\\x')).toEqual([
+        { type: 'command', text: 'cat f', output: ['$ money', '# not caption', '\\x'] },
+      ]);
+    });
+
+    test('keeps blank lines, strips one trailing newline, allows no output', async ({ page }) => {
+      expect(await parse(page, '$ a\nx\n\ny\n$ b\n')).toEqual([
+        { type: 'command', text: 'a', output: ['x', '', 'y'] },
+        { type: 'command', text: 'b', output: [] },
+      ]);
+      expect(await parse(page, '')).toEqual([]);
+    });
+
+    test('handles CRLF line endings', async ({ page }) => {
+      expect(await parse(page, '$ a\r\nx\r\n')).toEqual([
+        { type: 'command', text: 'a', output: ['x'] },
+      ]);
+    });
+  });
+
+  test('shows Play, Step and Restart controls only with a session', async ({ page }) => {
+    const labels = await page.locator('#session-terminal').evaluate(el =>
+      [...el.shadowRoot.querySelectorAll('.session-controls button')].map(b => b.textContent.trim()));
+    expect(labels).toEqual(['Play', 'Step', 'Restart']);
+    const plain = await page.locator('#terminal').evaluate(el =>
+      el.shadowRoot.querySelector('.session-controls')?.hidden);
+    expect(plain).toBe(true);
+  });
+
+  test('Step types one command then shows its output', async ({ page }) => {
+    const term = page.locator('#session-terminal');
+    await term.evaluate(el => el.step()); // caption + first command
+    expect(await lines(page)).toEqual(['Look around', '$ pwd', '/home/student']);
+    await term.evaluate(el => el.step());
+    expect((await lines(page)).slice(3)).toEqual(['$ echo hi', 'hi', '', '$ not a command', '# not a caption']);
+  });
+
+  test('Step button works', async ({ page }) => {
+    await page.locator('#session-terminal').getByRole('button', { name: 'Step' }).click();
+    await expect.poll(() => lines(page)).toEqual(['Look around', '$ pwd', '/home/student']);
+  });
+
+  test('Play runs everything, pausing between steps', async ({ page }) => {
+    const term = page.locator('#session-terminal');
+    const ms = await term.evaluate(async el => {
+      const t0 = performance.now();
+      await el.play();
+      return performance.now() - t0;
+    });
+    const out = await lines(page);
+    expect(out[0]).toBe('Look around');
+    expect(out.at(-1)).toBe('All done');
+    expect(out).toContain('$ true');
+    expect(ms).toBeGreaterThanOrEqual(4 * 100); // 5 entries, 4 pauses of 100 ms
+  });
+
+  test('default pause between steps is 1200 ms', async ({ page }) => {
+    await mount(page, 'typing-speed="1" force-animations');
+    expect(await page.locator('#dyn').evaluate(el => el.config.sessionPause)).toBe(1200);
+  });
+
+  test('Restart clears the terminal and starts over', async ({ page }) => {
+    const term = page.locator('#session-terminal');
+    await term.evaluate(el => el.step());
+    await term.evaluate(el => el.restart());
+    expect(await lines(page)).toEqual([]);
+    await term.evaluate(el => el.step());
+    expect(await lines(page)).toEqual(['Look around', '$ pwd', '/home/student']);
+  });
+
+  test('Play after finishing starts over', async ({ page }) => {
+    const term = page.locator('#session-terminal');
+    await term.evaluate(el => el.play());
+    await term.evaluate(el => el.play());
+    const out = await lines(page);
+    expect(out.filter(l => l === '$ pwd')).toHaveLength(1);
+  });
+
+  test('types the command character by character', async ({ page }) => {
+    await mount(page, 'typing-speed="150" force-animations');
+    const p = page.locator('#dyn').evaluate(el => { window.__p = el.step(); });
+    await p;
+    await page.waitForTimeout(200);
+    const mid = (await lines(page, '#dyn')).at(-1);
+    expect(mid.length).toBeLessThan('$ pwd'.length);
+    await page.locator('#dyn').evaluate(() => window.__p);
+    expect((await lines(page, '#dyn')).slice(-2)).toEqual(['$ pwd', '/home/student']);
+  });
+
+  test('reduced motion shows commands without typing', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(page, 'typing-speed="500"');
+    const t0 = Date.now();
+    await page.locator('#dyn').evaluate(el => el.step());
+    expect(Date.now() - t0).toBeLessThan(400);
+    expect(await lines(page, '#dyn')).toEqual(['Look around', '$ pwd', '/home/student']);
+  });
+
+  test('session terminals ignore typing', async ({ page }) => {
+    const term = page.locator('#session-terminal');
+    await term.click();
+    await page.keyboard.type('hello');
+    await page.keyboard.press('Enter');
+    const state = await term.evaluate(el => ({
+      input: el.shadowRoot.querySelector('.input-text').textContent,
+      lines: el.shadowRoot.querySelectorAll('.output-line').length,
+      visible: getComputedStyle(el.shadowRoot.querySelector('.input-line')).display,
+    }));
+    expect(state).toEqual({ input: '', lines: 0, visible: 'none' });
+  });
+
+  test('loads a session from session-src', async ({ page }) => {
+    await page.route('**/demo.session', r => r.fulfill({ contentType: 'text/plain', body: '$ ls\nfile.txt\n' }));
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', '<terminal-window id="remote" prompt="$ " session-src="/demo.session"></terminal-window>');
+    });
+    await page.waitForFunction(() => document.getElementById('remote').shadowRoot.querySelector('.session-controls:not([hidden])'));
+    await page.locator('#remote').evaluate(el => el.step());
+    expect(await lines(page, '#remote')).toEqual(['$ ls', 'file.txt']);
+  });
+
+  test('unescapes <\\/script in an inlined session', async ({ page }) => {
+    await mount(page, 'force-animations typing-speed="1"', '$ cat a.html\n<\\/script>\n');
+    await page.locator('#dyn').evaluate(el => el.step());
+    expect(await lines(page, '#dyn')).toEqual(['$ cat a.html', '</script>']);
+  });
+
+  test('a terminal without a session has no controls and still accepts input', async ({ page }) => {
+    const term = page.locator('#terminal');
+    await term.click();
+    await page.keyboard.type('echo ok');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    expect(await term.evaluate(el => el.getContent())).toContain('ok');
+    expect(await term.evaluate(el => el.shadowRoot.querySelector('.session-controls').hidden)).toBe(true);
+  });
+});

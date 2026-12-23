@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-22
+
+### Added
+
+- **Session replay.** A session file of `$ commands`, output and `# captions` can be supplied as a `<script type="text/x-terminal-session">` child or through the `session-src` attribute, and replayed with **Play**, **Step** and **Restart** buttons (also `play()`, `step()`, `restart()`). Play pauses 1,200 ms between steps (`session-pause` attribute for tuning/testing). A leading `\` makes a line literal output. Commands are typed unless `prefers-reduced-motion: reduce` is set. Session terminals are read-only.
+- `parseSession()` internal parser (`src/internals/session.js`).
+
+### Compatibility
+
+- A terminal without a session behaves exactly as in 2.1.0.
+
 ## [2.1.0] - 2026-05-11
 
 ### Added

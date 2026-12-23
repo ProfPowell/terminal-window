@@ -852,6 +852,36 @@
             },
             {
               "kind": "method",
+              "name": "step",
+              "description": "Advance the session by one command: any captions before it are shown with it, the command is typed, then its output appears at once.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "play",
+              "description": "Replay the rest of the session, pausing `session-pause` ms (default 1200) between steps. If the session already finished, starts over.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "restart",
+              "description": "Clear the terminal and rewind the session to its start, cancelling any replay in progress.",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
               "name": "setI18n",
               "parameters": [
                 {
@@ -1358,6 +1388,21 @@
               },
               "description": "Force typing animations even when user has prefers-reduced-motion set",
               "default": "false"
+            },
+            {
+              "name": "session-src",
+              "type": {
+                "text": "string"
+              },
+              "description": "URL of a session file to replay with Play/Step/Restart. A `<script type=\"text/x-terminal-session\">` child is used first when present. Session terminals are read-only."
+            },
+            {
+              "name": "session-pause",
+              "type": {
+                "text": "number"
+              },
+              "description": "Milliseconds Play waits between session steps (tuning/testing; leave at the default for real pages)",
+              "default": "1200"
             },
             {
               "type": {
