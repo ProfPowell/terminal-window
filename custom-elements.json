@@ -219,7 +219,36 @@
             {
               "kind": "method",
               "name": "_updateStyles",
-              "description": "Update dynamic styles"
+              "description": "Update dynamic styles. The inner element's `data-theme` is always set\nto the *resolved* mode from `_resolveMode()` (never the raw `mode` or\n`theme` attribute value), so CSS selectors like `.terminal[data-theme]`\nsee a consistent `'dark'` or `'light'` regardless of which input\nchannel (attribute / page signal / OS preference) determined it."
+            },
+            {
+              "kind": "method",
+              "name": "_updateThemeButtonTooltip",
+              "description": "Refresh the theme-toggle button tooltip after a mode change so it\nreflects the new resolved state (e.g. \"switch to light\" → \"switch to\ndark\"). The tooltip text is otherwise baked in at render time."
+            },
+            {
+              "kind": "method",
+              "name": "_resolveMode",
+              "description": "Resolve the active color mode using priority:\n  1. explicit `mode` attribute\n  2. legacy `theme` attribute (alias)\n  3. page-level signal (set by page-mode-detect)\n  4. OS prefers-color-scheme\n  5. 'light' as final fallback (matches family pattern)",
+              "return": {
+                "type": {
+                  "text": "'dark'|'light'"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "_onPageModeChange",
+              "parameters": [
+                {
+                  "name": "isDark",
+                  "description": "— true=dark, false=light, null=no signal",
+                  "type": {
+                    "text": "boolean|null"
+                  }
+                }
+              ],
+              "description": "Called by the page-mode observer when the page's resolved dark/light\nsignal changes. Reflects the state to `data-page-mode` on the host so\nthe :host([data-page-mode=…]) CSS selector applies, then triggers a\nstyle refresh so the inner .terminal[data-theme] mirror updates."
             },
             {
               "kind": "method",
@@ -245,6 +274,72 @@
               "kind": "method",
               "name": "_updateThemeToggleVisibility",
               "description": "Update theme toggle visibility"
+            },
+            {
+              "kind": "method",
+              "name": "_setupSessionControls",
+              "description": "Wire the Play / Step / Restart buttons (rendered hidden until a session loads).",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "_loadSession",
+              "description": "Load the session: an inline `<script type=\"text/x-terminal-session\">` child\nwins, otherwise `session-src` is fetched. Does nothing without either, so a\nterminal without a session behaves as before.",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "_updateSessionButtons",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "_showSessionEntry",
+              "parameters": [
+                {
+                  "name": "entry"
+                },
+                {
+                  "name": "run"
+                }
+              ],
+              "description": "Show one session entry: a caption, or a command typed out followed by its\noutput (which appears at once). Stops early if `run` is cancelled.",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "_addSessionLine",
+              "parameters": [
+                {
+                  "name": "line"
+                }
+              ],
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "step",
+              "description": "Advance the session by one command: any captions before it are shown with\nit, the command is typed, then its output appears at once.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "play",
+              "description": "Replay the rest of the session, pausing `session-pause` ms (default 1200)\nbetween steps. If the session already finished, starts over.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "restart",
+              "description": "Clear the terminal and rewind the session to its start, cancelling any\nreplay in progress."
             },
             {
               "kind": "method",
@@ -347,6 +442,17 @@
             },
             {
               "kind": "method",
+              "name": "_setInputLineVisible",
+              "parameters": [
+                {
+                  "name": "visible"
+                }
+              ],
+              "description": "Show or hide the input line.\nUsed to hide the prompt during command execution.",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
               "name": "executeSequence",
               "parameters": [
                 {
@@ -408,6 +514,25 @@
               "return": {
                 "type": {
                   "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "updateLastLine",
+              "parameters": [
+                {
+                  "name": "text",
+                  "description": "New text content for the last line",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "description": "Update the last output line in place.\nUseful for progress bars, countdowns, and other dynamic content that\nshould update on a single line rather than adding new lines.",
+              "return": {
+                "type": {
+                  "text": "boolean"
                 }
               }
             },
@@ -651,7 +776,7 @@
             {
               "kind": "method",
               "name": "toggleMode",
-              "description": "Toggle the resolved color mode (dark ↔ light). Writes to the `mode` attribute, so explicit toggling overrides page and OS detection.",
+              "description": "Toggle the resolved color mode (dark ↔ light). Writes the result to\nthe `mode` attribute so explicit toggling overrides page and OS\ndetection. Use this rather than setting attributes directly when\nimplementing a theme-toggle UI.",
               "return": {
                 "type": {
                   "text": "void"
@@ -661,7 +786,7 @@
             {
               "kind": "method",
               "name": "toggleTheme",
-              "description": "Toggle between light and dark theme.\nAnnounces the theme change to screen readers and fires no events (use attribute observation for reactivity).",
+              "deprecated": "Use `toggleMode()` instead. Retained as an alias for\nbackwards compatibility with 2.0.x consumers.",
               "return": {
                 "type": {
                   "text": "void"
@@ -852,36 +977,6 @@
             },
             {
               "kind": "method",
-              "name": "step",
-              "description": "Advance the session by one command: any captions before it are shown with it, the command is typed, then its output appears at once.",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "play",
-              "description": "Replay the rest of the session, pausing `session-pause` ms (default 1200) between steps. If the session already finished, starts over.",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "restart",
-              "description": "Clear the terminal and rewind the session to its start, cancelling any replay in progress.",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              }
-            },
-            {
-              "kind": "method",
               "name": "setI18n",
               "parameters": [
                 {
@@ -988,9 +1083,12 @@
               }
             },
             {
-              "kind": "method",
-              "name": "render",
-              "description": "Render the component"
+              "kind": "field",
+              "name": "_pageMode",
+              "type": {
+                "text": "null"
+              },
+              "default": "null"
             },
             {
               "kind": "field",
@@ -1150,11 +1248,19 @@
             },
             {
               "kind": "field",
+              "name": "_isExecuting",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "config",
               "type": {
                 "text": "object"
               },
-              "default": "{ theme: 'dark', prompt: '$ ', cursorStyle: 'block', // block, underline, bar cursorBlink: true, fontFamily: \"'Consolas', 'Monaco', 'Courier New', monospace\", fontSize: '14px', lineHeight: '1.4', typingEffect: false, typingSpeed: 30, // ms per character // Header options showHeader: true, title: 'Terminal', showControls: true, showCopy: true, showThemeToggle: true, // Behavior options readonly: false, maxLines: 1000, // Features enableVfs: false, persistHistory: false, // Accessibility forceAnimations: false, // Override prefers-reduced-motion (for testing only) }"
+              "default": "{ theme: 'dark', prompt: '$ ', cursorStyle: 'block', // block, underline, bar cursorBlink: true, fontFamily: \"'Consolas', 'Monaco', 'Courier New', monospace\", fontSize: '14px', lineHeight: '1.4', typingEffect: false, typingSpeed: 30, // ms per character // Header options showHeader: true, title: 'Terminal', showControls: true, showCopy: true, showThemeToggle: true, // Behavior options readonly: false, maxLines: 1000, // Session replay sessionSrc: null, sessionPause: 1200, // ms Play waits between steps // Features enableVfs: false, persistHistory: false, // Accessibility forceAnimations: false, // Override prefers-reduced-motion (for testing only) }"
             },
             {
               "kind": "field",
@@ -1162,7 +1268,47 @@
               "type": {
                 "text": "object"
               },
-              "default": "{ // Button labels copy: 'Copy', close: 'Close', minimize: 'Minimize', maximize: 'Maximize', exitFullscreen: 'Exit fullscreen', toggleFullscreen: 'Toggle fullscreen', toggleTheme: 'Toggle theme', switchToLight: 'switch to light', switchToDark: 'switch to dark', // Copy menu copyAll: 'Copy All', copyCommandsOnly: 'Copy Commands Only', copyOutputOnly: 'Copy Output Only', copyOptions: 'Copy options', copied: 'Copied!', nothingToCopy: 'Nothing to copy', noSelection: 'No selection', // Announcements terminalReady: 'Terminal ready', terminalCleared: 'Terminal cleared', terminalClosed: 'Terminal closed', terminalMinimized: 'Terminal minimized', terminalRestored: 'Terminal restored', enteredFullscreen: 'Entered fullscreen mode', exitedFullscreen: 'Exited fullscreen mode', themeChangedTo: 'Theme changed to', copiedToClipboard: 'copied to clipboard', content: 'Content', // Built-in commands availableCommands: 'Available commands:', noCommandsInHistory: 'No commands in history.', commandNotFound: 'Command not found:', typeHelpForCommands: \"Type 'help' for available commands.\", // Input terminalInputLabel: 'Terminal input. Type a command and press Enter.', terminalOutput: 'Terminal output', }"
+              "default": "{ // Button labels copy: 'Copy', close: 'Close', minimize: 'Minimize', maximize: 'Maximize', exitFullscreen: 'Exit fullscreen', toggleFullscreen: 'Toggle fullscreen', toggleTheme: 'Toggle theme', switchToLight: 'switch to light', switchToDark: 'switch to dark', // Copy menu copyAll: 'Copy All', copyCommandsOnly: 'Copy Commands Only', copyOutputOnly: 'Copy Output Only', copyOptions: 'Copy options', copied: 'Copied!', nothingToCopy: 'Nothing to copy', noSelection: 'No selection', // Announcements terminalReady: 'Terminal ready', terminalCleared: 'Terminal cleared', terminalClosed: 'Terminal closed', terminalMinimized: 'Terminal minimized', terminalRestored: 'Terminal restored', enteredFullscreen: 'Entered fullscreen mode', exitedFullscreen: 'Exited fullscreen mode', themeChangedTo: 'Theme changed to', copiedToClipboard: 'copied to clipboard', content: 'Content', // Built-in commands availableCommands: 'Available commands:', noCommandsInHistory: 'No commands in history.', commandNotFound: 'Command not found:', typeHelpForCommands: \"Type 'help' for available commands.\", // Input terminalInputLabel: 'Terminal input. Type a command and press Enter.', terminalOutput: 'Terminal output', // Session replay sessionControls: 'Session controls', sessionPlay: 'Play', sessionStep: 'Step', sessionRestart: 'Restart', sessionLoadFailed: 'Could not load session:', }"
+            },
+            {
+              "kind": "field",
+              "name": "_sessionSteps",
+              "type": {
+                "text": "null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "_sessionIndex",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "_sessionRun",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "_sessionBusy",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "_sessionLoaded",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
             }
           ],
           "events": [
@@ -1232,18 +1378,18 @@
           ],
           "attributes": [
             {
-              "name": "theme",
-              "type": {
-                "text": "string"
-              },
-              "description": "Color theme alias for `mode` (backwards-compatible). Values: \"dark\" or \"light\""
-            },
-            {
               "name": "mode",
               "type": {
                 "text": "'dark'|'light'"
               },
               "description": "Color mode (canonical). When omitted, resolves through `theme` → page signal → prefers-color-scheme → 'light'."
+            },
+            {
+              "name": "theme",
+              "type": {
+                "text": "string"
+              },
+              "description": "Color theme alias for `mode` (backwards-compatible). Values: \"dark\" or \"light\""
             },
             {
               "name": "prompt",

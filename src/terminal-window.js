@@ -1929,7 +1929,7 @@ class TerminalWindow extends HTMLElement {
   }
 
   /**
-   * @deprecated Use {@link toggleMode} instead. Retained as an alias for
+   * @deprecated Use `toggleMode()` instead. Retained as an alias for
    * backwards compatibility with 2.0.x consumers.
    * @method toggleTheme
    * @returns {void}

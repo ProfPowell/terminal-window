@@ -2136,7 +2136,7 @@ ${t.map((e) => `  ${e}`).join(`
     this.setAttribute("mode", t), this._announce(`${this._t("themeChangedTo")} ${t}`), this._updateThemeButtonTooltip();
   }
   /**
-   * @deprecated Use {@link toggleMode} instead. Retained as an alias for
+   * @deprecated Use `toggleMode()` instead. Retained as an alias for
    * backwards compatibility with 2.0.x consumers.
    * @method toggleTheme
    * @returns {void}
